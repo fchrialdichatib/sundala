@@ -630,7 +630,7 @@
     if ($('#checkoutReview') && $('#checkoutModal')?.classList.contains('open')) renderCheckoutReview();
   }
 
-  function submitCheckout(event) {
+  async function submitCheckout(event) {
     event.preventDefault();
     if (!ensureShopOpen()) return;
     const name = $('#customerName').value.trim();
