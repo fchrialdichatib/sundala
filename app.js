@@ -631,73 +631,180 @@
   }
 
   async function submitCheckout(event) {
-    event.preventDefault();
-    if (!ensureShopOpen()) return;
-    const name = $('#customerName').value.trim();
-    const phone = $('#customerPhone').value.replace(/[^0-9+]/g, '').trim();
-    const fulfillment = $('input[name="fulfillment"]:checked')?.value || 'Diantar';
-    const deliveryTiming = $('input[name="deliveryTiming"]:checked')?.value || 'now';
-    const deliveryDateTime = $('#deliveryDateTime').value;
-    const district = $('#customerDistrict').value;
-    const addressDetail = $('#customerAddress').value.trim();
-    const fullAddress = `${district}, ${addressDetail}`;
-    const note = $('#customerNote').value.trim();
-    const error = $('#checkoutError');
-    error.textContent = '';
-    if (name.length < 2) { error.textContent = 'Masukkan nama lengkap (minimal 2 karakter).'; $('#customerName').focus(); return; }
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length < 9 || digits.length > 15) { error.textContent = 'Periksa kembali nomor WhatsApp kamu.'; $('#customerPhone').focus(); return; }
-    if (fulfillment === 'Diantar' && !DISTRICTS.includes(district)) { error.textContent = 'Pilih kecamatan tujuan pengantaran.'; $('#customerDistrict').focus(); return; }
-    if (fulfillment === 'Diantar' && addressDetail.length < 5) { error.textContent = 'Masukkan detail alamat yang jelas (minimal 5 karakter).'; $('#customerAddress').focus(); return; }
-    if (fulfillment === 'Diantar' && deliveryTiming === 'schedule') {
-      const scheduledTimestamp = parseWitDateTime(deliveryDateTime);
-      if (!deliveryDateTime || !Number.isFinite(scheduledTimestamp) || scheduledTimestamp <= Date.now()) { error.textContent = 'Pilih jadwal pengantaran WIT pada waktu mendatang.'; $('#deliveryDateTime').focus(); return; }
+  
+async function submitCheckout(event) {
+  event.preventDefault();
+  if (!ensureShopOpen()) return;
+
+  const name = $('#customerName').value.trim();
+  const phone = $('#customerPhone').value.replace(/[^0-9+]/g, '').trim();
+  const fulfillment = $('input[name="fulfillment"]:checked')?.value || 'Diantar';
+  const deliveryTiming = $('input[name="deliveryTiming"]:checked')?.value || 'now';
+  const deliveryDateTime = $('#deliveryDateTime').value;
+  const district = $('#customerDistrict').value;
+  const addressDetail = $('#customerAddress').value.trim();
+  const fullAddress = `${district}, ${addressDetail}`;
+  const note = $('#customerNote').value.trim();
+  const error = $('#checkoutError');
+
+  error.textContent = '';
+
+  if (name.length < 2) {
+    error.textContent = 'Masukkan nama lengkap (minimal 2 karakter).';
+    $('#customerName').focus();
+    return;
+  }
+
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 9 || digits.length > 15) {
+    error.textContent = 'Periksa kembali nomor WhatsApp kamu.';
+    $('#customerPhone').focus();
+    return;
+  }
+
+  if (fulfillment === 'Diantar' && !DISTRICTS.includes(district)) {
+    error.textContent = 'Pilih kecamatan tujuan pengantaran.';
+    $('#customerDistrict').focus();
+    return;
+  }
+
+  if (fulfillment === 'Diantar' && addressDetail.length < 5) {
+    error.textContent = 'Masukkan detail alamat yang jelas.';
+    $('#customerAddress').focus();
+    return;
+  }
+
+  if (fulfillment === 'Diantar' && deliveryTiming === 'schedule') {
+    const scheduledTimestamp = parseWitDateTime(deliveryDateTime);
+    if (!deliveryDateTime || !Number.isFinite(scheduledTimestamp) || scheduledTimestamp <= Date.now()) {
+      error.textContent = 'Pilih jadwal pengantaran pada waktu mendatang.';
+      $('#deliveryDateTime').focus();
+      return;
     }
-    if (!checkoutItems?.length) { error.textContent = 'Belum ada produk yang dipilih untuk checkout.'; return; }
-    const checkoutQtyByProduct = checkoutItems.reduce((map, item) => map.set(item.productId, (map.get(item.productId) || 0) + item.qty), new Map());
-    for (const [productId, requestedQty] of checkoutQtyByProduct) {
-      const item = checkoutItems.find(entry => entry.productId === productId);
-      const product = getProduct(item.productId);
-      if (!product || !product.available || product.soon || Number(product.stock) < requestedQty) {
-        error.textContent = `Stok ${item.name} berubah. Silakan periksa keranjang terlebih dahulu.`;
-        return;
+  }
+
+  if (!checkoutItems?.length) {
+    error.textContent = 'Belum ada produk yang dipilih.';
+    return;
+  }
+
+  const checkoutQtyByProduct = checkoutItems.reduce(
+    (map, item) => map.set(item.productId, (map.get(item.productId) || 0) + item.qty),
+    new Map()
+  );
+
+  for (const [productId, requestedQty] of checkoutQtyByProduct) {
+    const item = checkoutItems.find(entry => entry.productId === productId);
+    const product = getProduct(productId);
+
+    if (!product || !product.available || product.soon || Number(product.stock) < requestedQty) {
+      error.textContent = `Stok ${item.name} berubah. Silakan periksa keranjang.`;
+      return;
+    }
+  }
+
+  const subtotal = getCartSubtotal(checkoutItems);
+  const shipping = fulfillment === 'Diantar'
+    ? getShippingForDistrict(district)
+    : { fee: 0, zone: { name: 'Ambil sendiri' } };
+
+  const shippingFee = shipping ? shipping.fee : null;
+  const total = subtotal + (shippingFee ?? 0);
+  const paymentMethod = $('input[name="paymentMethod"]:checked')?.value || 'cash';
+
+  // PEMBAYARAN QRIS MELALUI MIDTRANS
+  if (paymentMethod === 'qris') {
+    error.textContent = 'Sedang membuat pesanan dan pembayaran QRIS...';
+
+    try {
+      const response = await fetch(
+        'https://sweetchoco-backend-2.vercel.app/api/orders',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            customer_name: name,
+            customer_phone: phone,
+            district: fulfillment === 'Diantar' ? district : 'Ambil sendiri',
+            address: fulfillment === 'Diantar' ? fullAddress : '',
+            fulfillment: fulfillment,
+            items: checkoutItems.map(item => ({
+              product_id: item.productId,
+              quantity: item.qty
+            }))
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || 'Gagal membuat pesanan.');
       }
+
+      if (!data.redirect_url) {
+        throw new Error('Link pembayaran Midtrans tidak ditemukan.');
+      }
+
+      error.textContent = '';
+      window.location.href = data.redirect_url;
+      return;
+
+    } catch (err) {
+      console.error('Checkout QRIS error:', err);
+      error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
+      return;
     }
-    const subtotal = getCartSubtotal(checkoutItems);
-    const shipping = fulfillment === 'Diantar' ? getShippingForDistrict(district) : { fee: 0, zone: { name: 'Ambil sendiri' } };
-    const shippingFee = shipping ? shipping.fee : null;
-    const total = subtotal + (shippingFee ?? 0);
-    const paymentMethod = $('input[name="paymentMethod"]:checked')?.value || 'cash';
-    if (paymentMethod === 'qris' && !qrisSettings.image) { error.textContent = 'QRIS belum tersedia. Silakan pilih bayar saat diterima atau hubungi admin.'; return; }
-    if (paymentMethod === 'qris' && shippingFee === null) { error.textContent = 'Total QRIS belum bisa dihitung karena ongkir kecamatan belum diatur admin.'; $('#customerDistrict').focus(); return; }
-    const orderLines = checkoutItems.map(item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`).join('\n');
-    const message = [
-      'Halo SweetChoco! Saya ingin memesan:',
-      '',
-      `Nama: ${name}`,
-      `Nomor WhatsApp: ${phone}`,
-      'Daftar Pesanan:',
-      orderLines,
-      '',
-      `Subtotal Produk: ${rupiah(subtotal)}`,
-      `Ongkir: ${fulfillment !== 'Diantar' ? 'Rp0 (ambil sendiri)' : (shippingFee === null ? 'Menunggu konfirmasi admin berdasarkan kecamatan' : `${rupiah(shippingFee)} (${shipping.zone.name})`)}`,
-      `${shippingFee === null ? 'Total Sementara (belum termasuk ongkir)' : 'Total Pesanan'}: ${shippingFee === null ? rupiah(subtotal) : rupiah(total)}`,
-      `Kecamatan: ${fulfillment === 'Diantar' ? district : '-'}`,
-      `Detail Alamat: ${fulfillment === 'Diantar' ? addressDetail : '-'}`,
-      `Alamat Lengkap: ${fulfillment === 'Diantar' ? fullAddress : 'Ambil sendiri di lokasi SweetChoco, Tabahawa, Kel. Salahuddin'}`,
-      `Metode Pesanan: ${fulfillment}`,
-      `Metode Pembayaran: ${paymentMethod === 'qris' ? `QRIS (${rupiah(total)})` : 'Bayar saat diterima'}`,
-      ...(paymentMethod === 'qris' ? ['Pembayaran QRIS menggunakan nominal yang ditampilkan pada halaman checkout. QRIS merchant bersifat statis sehingga nominal harus dimasukkan secara manual. Pembayaran akan diverifikasi admin.'] : []),
-      ...(fulfillment === 'Diantar' ? [`Waktu Pengantaran (WIT): ${deliveryTiming === 'now' ? 'Antar sekarang / secepatnya' : new Intl.DateTimeFormat('id-ID', { timeZone: WIT_TIME_ZONE, dateStyle: 'full', timeStyle: 'short' }).format(new Date(parseWitDateTime(deliveryDateTime)))}`] : []),
-      `Catatan: ${note || '-'}`,
-      '',
-      'Mohon konfirmasi pesanan saya. Terima kasih!'
-    ].join('\n');
-    const url = `https://wa.me/${WHATSAPP_ADMIN}?text=${encodeURIComponent(message)}`;
-    const opened = window.open(url, '_blank');
-    if (opened) opened.opener = null;
-    else window.location.href = url;
-    showToast('WhatsApp terbuka. Periksa pesanan lalu tekan Kirim.');
+  }
+
+  // PEMBAYARAN TUNAI MELALUI WHATSAPP
+  const orderLines = checkoutItems.map(
+    item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`
+  ).join('\n');
+
+  const message = [
+    'Halo SweetChoco! Saya ingin memesan:',
+    '',
+    `Nama: ${name}`,
+    `Nomor WhatsApp: ${phone}`,
+    'Daftar Pesanan:',
+    orderLines,
+    '',
+    `Subtotal Produk: ${rupiah(subtotal)}`,
+    `Ongkir: ${fulfillment !== 'Diantar' ? 'Rp0 (ambil sendiri)' : (shippingFee === null ? 'Menunggu konfirmasi admin' : `${rupiah(shippingFee)} (${shipping.zone.name})`)}`,
+    `Total Pesanan: ${rupiah(total)}`,
+    `Kecamatan: ${fulfillment === 'Diantar' ? district : '-'}`,
+    `Detail Alamat: ${fulfillment === 'Diantar' ? addressDetail : '-'}`,
+    `Alamat Lengkap: ${fulfillment === 'Diantar' ? fullAddress : 'Ambil sendiri di lokasi SweetChoco, Tabahawa, Kel. Salahuddin'}`,
+    `Metode Pesanan: ${fulfillment}`,
+    'Metode Pembayaran: Bayar saat diterima',
+    ...(fulfillment === 'Diantar' ? [
+      `Waktu Pengantaran (WIT): ${
+        deliveryTiming === 'now'
+          ? 'Antar sekarang / secepatnya'
+          : new Intl.DateTimeFormat('id-ID', {
+              timeZone: WIT_TIME_ZONE,
+              dateStyle: 'full',
+              timeStyle: 'short'
+            }).format(new Date(parseWitDateTime(deliveryDateTime)))
+      }`
+    ] : []),
+    `Catatan: ${note || '-'}`,
+    '',
+    'Mohon konfirmasi pesanan saya. Terima kasih!'
+  ].join('\n');
+
+  const url = `https://wa.me/${WHATSAPP_ADMIN}?text=${encodeURIComponent(message)}`;
+  const opened = window.open(url, '_blank');
+
+  if (opened) opened.opener = null;
+  else window.location.href = url;
+
+  showToast('WhatsApp terbuka. Periksa pesanan lalu tekan Kirim.');
+}
+
   }
 
   /* Admin demo — edits are saved in this browser only. */
