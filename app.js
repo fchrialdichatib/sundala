@@ -80,8 +80,18 @@ if (!products.length) {
     }
   } catch { /* Browser storage may be unavailable; the current page still works. */ }
   let cart = readStorage(STORAGE_KEYS.cart, []);
-  if (!Array.isArray(cart)) cart = [];
-  let selectedCartKeys = new Set(cart.map(item => item.key));
+
+if (!Array.isArray(cart)) cart = [];
+
+cart = cart.filter(item =>
+  item &&
+  typeof item === 'object' &&
+  typeof item.productId === 'string'
+);
+
+let selectedCartKeys = new Set(
+  cart.map(item => item.key).filter(Boolean)
+);
   let checkoutItems = null;
   let productLabelFilter = 'all';
   let shopHours = readStorage(STORAGE_KEYS.shopHours, DEFAULT_SHOP_HOURS);
