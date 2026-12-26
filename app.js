@@ -630,7 +630,6 @@
     if ($('#checkoutReview') && $('#checkoutModal')?.classList.contains('open')) renderCheckoutReview();
   }
 
-  async function submitCheckout(event) {
   
 async function submitCheckout(event) {
   event.preventDefault();
