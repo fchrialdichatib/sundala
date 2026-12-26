@@ -825,7 +825,6 @@ async function submitCheckout(event) {
   showToast('WhatsApp terbuka. Periksa pesanan lalu tekan Kirim.');
 }
 
-  }
 
   /* Admin demo — edits are saved in this browser only. */
   function renderAdminLogin() {
