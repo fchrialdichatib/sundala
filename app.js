@@ -760,24 +760,39 @@ async function submitCheckout(event) {
 
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || data.error || 'Gagal membuat pesanan.');
-      }
+if (!response.ok) {
+  throw new Error(data.message || data.error || 'Gagal membuat pesanan.');
+}
 
-      if (!data.redirect_url) {
-        throw new Error('Link pembayaran Midtrans tidak ditemukan.');
-      }
+if (data.payment_pending) {
+  const qrisMessage = [
+    'Halo SweetChoco! Pesanan saya berhasil dibuat.',
+    `Nomor Pesanan: ${data.order_id}`,
+    `Nama: ${name}`,
+    `Total Pesanan: ${rupiah(data.total)}`,
+    'Metode Pembayaran: QRIS (menunggu aktivasi)',
+    'Mohon informasikan prosedur pembayaran setelah QRIS aktif.',
+    'Terima kasih!'
+  ].join('\n');
 
-      error.textContent = '';
-      window.location.href = data.redirect_url;
-      return;
+  const qrisUrl = `https://wa.me/${WHATSAPP_ADMIN}?text=${encodeURIComponent(qrisMessage)}`;
+  window.location.href = qrisUrl;
+  return;
+}
+if (!data.redirect_url) {
+  throw new Error('Link pembayaran Midtrans tidak ditemukan.');
+}
 
-          } catch (err) {
-        console.error('Checkout QRIS error:', err);
-        error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
-        return;
-      }
-    }
+error.textContent = '';
+window.location.href = data.redirect_url;
+return;
+
+} catch (err) {
+  console.error('Checkout QRIS error:', err);
+  error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
+  return;
+}
+}
   // PEMBAYARAN TUNAI MELALUI WHATSAPP
   const orderLines = checkoutItems.map(
     item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`
