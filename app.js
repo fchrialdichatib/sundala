@@ -630,7 +630,7 @@ let selectedCartKeys = new Set(
         if (qrisSettings.image) image.src = qrisSettings.image;
       }
       if (message) {
-        if (!qrisSettings.image) message.textContent = 'QRIS belum tersedia. Admin perlu mengunggah gambar QRIS pada dashboard.';
+        if (!qrisSettings.image) message.textContent = 'QRIS SweetChoco sedang dalam proses verifikasi. Silakan buat pesanan terlebih dahulu. Admin akan menginformasikan prosedur pembayaran setelah QRIS aktif.';
         else if (!hasFee) message.textContent = 'Nominal akhir belum dapat dihitung karena tarif ongkir kecamatan ini belum diatur admin.';
         else message.textContent = 'Pindai kode QRIS, lalu masukkan nominal pembayaran persis seperti total pesanan di atas. Setelah membayar, lanjutkan pesanan melalui WhatsApp.';
       }
