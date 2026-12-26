@@ -777,7 +777,7 @@ async function submitCheckout(event) {
       error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
       return;
     }
-
+  }
   // PEMBAYARAN TUNAI MELALUI WHATSAPP
   const orderLines = checkoutItems.map(
     item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`
