@@ -213,6 +213,18 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+window.addEventListener('error', function(e) {
+  if (!e.message && !(e.target instanceof HTMLScriptElement)) return;
+
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;z-index:999999;bottom:10px;left:10px;right:10px;background:#fff;color:#b00020;padding:15px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;';
+  box.textContent = 'JAVASCRIPT ERROR:\n' +
+    (e.message || 'Gagal memuat script') + '\n' +
+    (e.filename || e.target.src || '') + ':' + (e.lineno || '');
+  document.body.appendChild(box);
+}, true);
+</script>
   <script src="app.js"></script>
   <script>
     // Register service worker relative to this GitHub Pages project path.
