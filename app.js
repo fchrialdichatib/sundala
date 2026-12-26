@@ -53,10 +53,21 @@
   };
 
   let products = readStorage(STORAGE_KEYS.products, null);
-  if (!Array.isArray(products) || !products.length) {
-    products = seedProducts.map(product => ({ ...product }));
-    saveStorage(STORAGE_KEYS.products, products);
-  }
+
+if (!Array.isArray(products)) products = [];
+
+products = products.filter(product =>
+  product &&
+  typeof product === 'object' &&
+  !Array.isArray(product) &&
+  typeof product.name === 'string' &&
+  typeof product.category === 'string'
+);
+
+if (!products.length) {
+  products = seedProducts.map(product => ({ ...product }));
+  saveStorage(STORAGE_KEYS.products, products);
+}
 
   // One-time catalog migration: add starter bundles to existing browser catalogs
   // without overwriting any products or re-adding bundles removed by the admin later.
