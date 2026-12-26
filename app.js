@@ -92,6 +92,7 @@ cart = cart.filter(item =>
 let selectedCartKeys = new Set(
   cart.map(item => item.key).filter(Boolean)
 );
+);
   let checkoutItems = null;
   let productLabelFilter = 'all';
   let shopHours = readStorage(STORAGE_KEYS.shopHours, DEFAULT_SHOP_HOURS);
