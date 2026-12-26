@@ -778,7 +778,6 @@ async function submitCheckout(event) {
         return;
       }
     }
-
   // PEMBAYARAN TUNAI MELALUI WHATSAPP
   const orderLines = checkoutItems.map(
     item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`
