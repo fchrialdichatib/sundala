@@ -772,12 +772,13 @@ async function submitCheckout(event) {
       window.location.href = data.redirect_url;
       return;
 
-    } catch (err) {
-      console.error('Checkout QRIS error:', err);
-      error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
-      return;
+          } catch (err) {
+        console.error('Checkout QRIS error:', err);
+        error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
+        return;
+      }
     }
-  }
+
   // PEMBAYARAN TUNAI MELALUI WHATSAPP
   const orderLines = checkoutItems.map(
     item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`
