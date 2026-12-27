@@ -1186,13 +1186,42 @@ return;
     syncBundleBuilder(product);
     $('#adminProductForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  function deleteAdminProduct(id) {
-    const product = getProduct(id); if (!product) return;
-    if (!window.confirm(`Hapus produk "${product.name}" dari katalog?`)) return;
-    products = products.filter(item => item.id !== id);
+ async function deleteAdminProduct(id) {
+  const product = getProduct(id);
+  if (!product) return;
+
+  if (!window.confirm(`Hapus produk "${product.name}" dari katalog?`)) return;
+
+  try {
+    const response = await fetch(
+      `https://sweetchoco-backend-2.vercel.app/api/admin/products/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${adminAccessToken}`
+        }
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Gagal menghapus produk.');
+    }
+
     cart = cart.filter(item => item.productId !== id);
-    saveProducts(); saveCart(); renderAdminDashboard(); renderProducts(); renderCart(); showToast('Produk berhasil dihapus.');
+    saveCart();
+
+    await loadAdminProducts();
+    renderProducts();
+    renderCart();
+
+    showToast('Produk berhasil dihapus dari database.');
+  } catch (error) {
+    console.error('DELETE PRODUCT ERROR:', error);
+    showToast(error.message || 'Gagal menghapus produk.');
   }
+}
   async function handleAdminImageFile(event) {
     const file = event.target.files?.[0];
     if (!file) { pendingAdminImage = ''; return; }
