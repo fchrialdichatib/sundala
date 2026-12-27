@@ -1025,7 +1025,7 @@ return;
     pendingQrisImage = qrisSettings.image;
     renderAdminQrisPreview();
     syncBundleBuilder();
-    renderAdminRows();
+   loadAdminProducts();
     $$('.admin-stat-grid, .admin-product-form, .admin-table-wrap, .admin-options-panel').forEach(item => item.classList.add('reveal'));
     observeRevealItems($('#adminContent'));
   }
