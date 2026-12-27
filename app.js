@@ -271,29 +271,129 @@ const item = {
     if (!preview) return;
     preview.innerHTML = pendingQrisImage ? `<img src="${safeText(pendingQrisImage)}" alt="Pratinjau QRIS"><span>QRIS siap digunakan</span>` : '<span class="qris-admin-empty">Belum ada gambar QRIS yang diunggah.</span>';
   }
-  async function handleAdminQrisUpload(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { showToast('Pilih berkas gambar QRIS yang valid.'); event.target.value = ''; return; }
-    if (file.size > 1.5 * 1024 * 1024) { showToast('Ukuran gambar QRIS maksimal 1,5 MB agar kode tetap jelas.'); event.target.value = ''; return; }
-    try { pendingQrisImage = await readImageDataUrl(file); renderAdminQrisPreview(); showToast('Gambar QRIS siap disimpan.'); }
-    catch { showToast('Gambar QRIS tidak dapat dibaca.'); }
+async function handleAdminQrisUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    showToast('Pilih berkas gambar QRIS yang valid.');
     event.target.value = '';
+    return;
   }
-  function saveAdminQrisSettings(event) {
-    event.preventDefault();
-    const merchantName = $('#adminQrisMerchant').value.trim() || 'SweetChoco';
-    qrisSettings = { image: pendingQrisImage, merchantName };
-    if (saveQrisSettings()) { renderCheckoutReview(); renderAdminQrisPreview(); showToast('Pengaturan QRIS berhasil disimpan di browser admin ini.'); }
+
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('Ukuran gambar QRIS maksimal 5 MB.');
+    event.target.value = '';
+    return;
   }
-  function removeAdminQrisImage() {
-    pendingQrisImage = '';
-    qrisSettings = { ...qrisSettings, image: '' };
+
+  try {
+    showToast('Mengunggah gambar QRIS...');
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/products/upload-image',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: formData
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.image_url) {
+      throw new Error(result.message || 'Gagal mengunggah gambar QRIS.');
+    }
+
+    pendingQrisImage = result.image_url;
+    renderAdminQrisPreview();
+    showToast('Gambar QRIS berhasil diunggah.');
+  } catch (err) {
+    console.error('Upload QRIS error:', err);
+    showToast(err.message || 'Gambar QRIS gagal diunggah.');
+  }
+
+  event.target.value = '';
+}
+async function saveAdminQrisSettings(event) {
+  event.preventDefault();
+
+  const merchantName = $('#adminQrisMerchant').value.trim() || 'SweetChoco';
+
+  qrisSettings = {
+    image: pendingQrisImage,
+    merchantName
+  };
+
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/qris-settings',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify(qrisSettings)
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || 'Gagal menyimpan pengaturan QRIS.');
+    }
+
+    saveQrisSettings();
+    renderCheckoutReview();
+    renderAdminQrisPreview();
+    showToast('Pengaturan QRIS berhasil disimpan.');
+  } catch (err) {
+    console.error('Save QRIS settings error:', err);
+    showToast(err.message || 'Pengaturan QRIS gagal disimpan.');
+  }
+}
+ async function removeAdminQrisImage() {
+  pendingQrisImage = '';
+
+  qrisSettings = {
+    ...qrisSettings,
+    image: ''
+  };
+
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/qris-settings',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify(qrisSettings)
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || 'Gagal menghapus gambar QRIS.');
+    }
+
     saveQrisSettings();
     renderAdminQrisPreview();
     renderCheckoutReview();
-    showToast('Gambar QRIS dihapus.');
+    showToast('Gambar QRIS berhasil dihapus.');
+  } catch (err) {
+    console.error('Remove QRIS image error:', err);
+    showToast(err.message || 'Gagal menghapus gambar QRIS.');
   }
+}
 
   function getProduct(id) { return products.find(product => product.id === id); }
   function totalQtyForProduct(id) { return cart.filter(item => item.productId === id).reduce((sum, item) => sum + item.qty, 0); }
