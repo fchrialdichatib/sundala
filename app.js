@@ -1112,10 +1112,43 @@ return;
     const rows = $('#adminProductRows');
     if (!rows) return;
     rows.innerHTML = products.map(product => `<tr data-admin-row="${safeText(product.id)}"><td><strong>${safeText(product.name)}</strong><span>${product.category === 'pisang' ? 'Pisang Coklat' : (product.category === 'bundling' ? 'Bundling / Paket Hemat' : 'Minuman')}</span></td><td>${rupiah(product.price)}</td><td><input type="number" min="0" step="1" value="${Number(product.stock || 0)}" data-stock-input="${safeText(product.id)}" aria-label="Stok ${safeText(product.name)}"></td><td><input type="checkbox" class="status-toggle" data-status-input="${safeText(product.id)}" ${product.available ? 'checked' : ''} aria-label="Status ${safeText(product.name)}"></td><td><button class="table-action" type="button" data-edit-product="${safeText(product.id)}">Edit</button><button class="table-action delete" type="button" data-delete-product="${safeText(product.id)}">Hapus</button></td></tr>`).join('');
-    $$('[data-stock-input]', rows).forEach(input => input.addEventListener('change', () => {
-      const product = getProduct(input.dataset.stockInput); if (!product) return;
-      product.stock = Math.max(0, Math.floor(Number(input.value) || 0)); saveProducts(); renderAdminDashboard(); renderProducts(); renderCart(); showToast('Stok produk berhasil diperbarui.');
-    }));
+   $$('[data-stock-input]', rows).forEach(input => input.addEventListener('change', async () => {
+  const product = getProduct(input.dataset.stockInput);
+  if (!product) return;
+
+  const newStock = Math.max(0, Math.floor(Number(input.value) || 0));
+  input.disabled = true;
+
+  try {
+    const response = await fetch(
+      `https://sweetchoco-backend-2.vercel.app/api/admin/products/${encodeURIComponent(product.id)}/stock`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify({ stock: newStock })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Gagal memperbarui stok.');
+    }
+
+    await loadAdminProducts();
+    renderCart();
+    showToast('Stok produk berhasil diperbarui.');
+  } catch (error) {
+    console.error('UPDATE STOCK ERROR:', error);
+    input.value = product.stock;
+    showToast(error.message || 'Gagal memperbarui stok.');
+  } finally {
+    input.disabled = false;
+  }
+}));
    $$('[data-status-input]', rows).forEach(input => input.addEventListener('change', async () => {
   const product = getProduct(input.dataset.statusInput);
   if (!product) return;
