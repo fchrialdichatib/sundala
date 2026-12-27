@@ -1971,7 +1971,10 @@ loadShopHours().then(() => {
 loadHeroSlides().then(() => {
   startHeroSlider();
 });
-    loadQrisSettings();
+  loadQrisSettings().then(() => {
+  renderCheckoutReview();
+});
+
 syncProductsFromServer();
     // A small keyboard shortcut makes search convenient on desktop.
     document.addEventListener('keydown', event => {
