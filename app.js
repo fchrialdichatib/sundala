@@ -1002,7 +1002,12 @@ return;
         <div class="admin-warning qris-warning">Catatan: gambar yang diunggah adalah QRIS statis. Total pesanan ditampilkan otomatis, tetapi pembeli harus memasukkan nominal itu secara manual pada aplikasi pembayaran. Nominal yang tertanam otomatis di dalam QR memerlukan integrasi QRIS dinamis dari penyedia pembayaran (API dan backend).</div>
       </section>
       <div class="admin-warning">Catatan: situs ini masih berjalan sebagai frontend statis tanpa backend. Pengaturan foto slide, QRIS, jam operasional, dan tarif ongkir disimpan di browser admin ini saja, belum otomatis tersinkron ke perangkat pelanggan lain. Untuk mengelola secara terpusat di semua perangkat, situs perlu dihubungkan ke database/backend bersama.</div>`;
-    $('#adminLogout').addEventListener('click', () => { adminLoggedIn = false; adminEditingId = null; renderAdminLogin(); });
+    $('#adminLogout').addEventListener('click', () => {
+  adminLoggedIn = false;
+  adminAccessToken = null;
+  adminEditingId = null;
+  renderAdminLogin();
+});
     $('#adminCancelEdit').addEventListener('click', resetAdminForm);
     $('#adminProductForm').addEventListener('submit', saveAdminProduct);
     $('#shopHoursForm').addEventListener('submit', saveShopHoursSettings);
