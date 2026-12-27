@@ -1780,7 +1780,9 @@ loadShopHours().then(() => {
   startShopClock();
 });
 
-startHeroSlider();
+loadHeroSlides().then(() => {
+  startHeroSlider();
+});
 syncProductsFromServer();
     // A small keyboard shortcut makes search convenient on desktop.
     document.addEventListener('keydown', event => {
