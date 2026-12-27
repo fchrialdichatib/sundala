@@ -1063,6 +1063,51 @@ return;
     showToast('Tarif ongkir per kecamatan berhasil disimpan.');
   }
 
+  async function loadAdminProducts() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/products',
+      {
+        headers: {
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        cache: 'no-store'
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Gagal memuat produk admin');
+    }
+
+    products = result.products.map(row => {
+      const old = [...seedProducts, ...bundleSeedProducts]
+        .find(product => product.id === row.id) || {};
+
+      return {
+        ...old,
+        id: row.id,
+        name: row.name,
+        price: Number(row.price),
+        stock: Number(row.stock) || 0,
+        description: row.description || '',
+        image: row.image_url || old.image || '',
+        available: row.is_active === true,
+        category: old.category || 'minuman',
+        soon: false
+      };
+    });
+
+    renderAdminRows();
+    renderProducts();
+    renderCart();
+
+  } catch (error) {
+    console.error('ADMIN PRODUCT ERROR:', error);
+    showToast(error.message);
+  }
+}
   function renderAdminRows() {
     const rows = $('#adminProductRows');
     if (!rows) return;
