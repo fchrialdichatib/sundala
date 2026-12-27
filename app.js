@@ -413,6 +413,27 @@ let selectedCartKeys = new Set(
     }
     return state;
   }
+  async function loadShopHours() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/shop-hours',
+      { cache: 'no-store' }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success || !result.shopHours) {
+      throw new Error('Gagal memuat jam operasional');
+    }
+
+    shopHours = result.shopHours;
+    saveStorage(STORAGE_KEYS.shopHours, shopHours);
+    updateShopClock();
+
+  } catch (error) {
+    console.error('LOAD SHOP HOURS ERROR:', error);
+  }
+}
   function openClosedShopNotice() {
     updateShopClock();
     if (!$('#closedShopModal')?.classList.contains('open')) openModal('closedShopModal');
