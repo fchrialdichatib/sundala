@@ -17,8 +17,7 @@
     { id: 'hero-minuman', src: 'assets/coconut-latte.webp', alt: 'Minuman segar SweetChoco' },
     { id: 'hero-lemon', src: 'assets/lemon-tea.webp', alt: 'Lemon tea SweetChoco' }
   ];
-  const DEMO_ADMIN = { username: 'admin', password: 'sweet123' };
-
+ 
   const seedProducts = [
     { id: 'pisang-original', name: 'Pisang Coklat Original', category: 'pisang', description: 'Pisang pilihan dibalut kulit renyah dengan cokelat lumer yang bikin nagih.', price: 12000, image: 'assets/pisang-coklat.webp', badge: 'BEST SELLER', best: true, stock: 25, available: true, soon: false },
     { id: 'pisang-keju', name: 'Pisang Coklat Keju', category: 'pisang', description: 'Perpaduan cokelat lumer dan taburan keju yang gurih.', price: 14000, image: 'assets/pisang-coklat.webp', badge: 'FAVORIT', best: false, stock: 20, available: true, soon: false },
@@ -119,6 +118,7 @@ let selectedCartKeys = new Set(
   let toastTimer = null;
   let adminEditingId = null;
   let adminLoggedIn = false;
+  let adminAccessToken = null;
   let pendingAdminImage = '';
   let editingDeliveryZoneId = null;
   let revealObserver = null;
