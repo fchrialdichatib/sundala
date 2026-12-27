@@ -297,7 +297,34 @@ let selectedCartKeys = new Set(
   }
 }
   function saveCart() { saveStorage(STORAGE_KEYS.cart, cart); }
-  function saveShopHours() { saveStorage(STORAGE_KEYS.shopHours, shopHours); }
+  async function saveShopHours() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/shop-hours',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify(shopHours)
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Gagal menyimpan jam operasional');
+    }
+
+    saveStorage(STORAGE_KEYS.shopHours, shopHours);
+    return true;
+  } catch (error) {
+    console.error('SAVE SHOP HOURS ERROR:', error);
+    showToast('Gagal menyimpan jam operasional ke server.');
+    return false;
+  }
+}
   function saveDistrictFees() { saveStorage(STORAGE_KEYS.districtFees, districtFees); }
   function getShippingForDistrict(district) {
     if (!DISTRICTS.includes(district)) return null;
