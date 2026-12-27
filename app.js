@@ -613,6 +613,36 @@ async function saveAdminQrisSettings(event) {
     console.error('LOAD HERO SLIDES ERROR:', error);
   }
 }
+async function loadQrisSettings() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/qris-settings',
+      { cache: 'no-store' }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error('Gagal memuat pengaturan QRIS');
+    }
+
+    if (result.qrisSettings && typeof result.qrisSettings === 'object') {
+      qrisSettings = {
+        image: typeof result.qrisSettings.image === 'string'
+          ? result.qrisSettings.image
+          : '',
+        merchantName: String(result.qrisSettings.merchantName || 'SweetChoco')
+      };
+
+      pendingQrisImage = qrisSettings.image;
+
+      saveQrisSettings();
+    }
+
+  } catch (error) {
+    console.error('LOAD QRIS SETTINGS ERROR:', error);
+  }
+}
   function openClosedShopNotice() {
     updateShopClock();
     if (!$('#closedShopModal')?.classList.contains('open')) openModal('closedShopModal');
@@ -1941,6 +1971,7 @@ loadShopHours().then(() => {
 loadHeroSlides().then(() => {
   startHeroSlider();
 });
+    loadQrisSettings();
 syncProductsFromServer();
     // A small keyboard shortcut makes search convenient on desktop.
     document.addEventListener('keydown', event => {
