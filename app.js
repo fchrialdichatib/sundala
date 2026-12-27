@@ -1057,19 +1057,26 @@ return;
     observeRevealItems($('#adminContent'));
   }
 
-  function saveShopHoursSettings(event) {
-    event.preventDefault();
-    const open = $('#shopOpenTime').value;
-    const close = $('#shopCloseTime').value;
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(open) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(close) || open === close) {
-      $('#shopHoursError').textContent = 'Masukkan jam buka dan tutup yang valid dan tidak boleh sama.';
-      return;
-    }
-    shopHours = { open, close };
-    saveShopHours();
-    updateShopClock();
-    showToast('Jam operasional WIT berhasil diperbarui.');
+async function saveShopHoursSettings(event) {
+  event.preventDefault();
+
+  const open = $('#shopOpenTime').value;
+  const close = $('#shopCloseTime').value;
+
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(open) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(close) || open === close) {
+    $('#shopHoursError').textContent = 'Masukkan jam buka dan tutup yang valid dan tidak boleh sama.';
+    return;
   }
+
+  shopHours = { open, close };
+
+  const saved = await saveShopHours();
+
+  if (!saved) return;
+
+  updateShopClock();
+  showToast('Jam operasional WIT berhasil diperbarui.');
+}
   function saveDistrictFeeSettings(event) {
     event.preventDefault();
     const updated = {};
