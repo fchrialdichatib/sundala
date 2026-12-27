@@ -892,16 +892,77 @@ return;
 }
   
   /* Admin demo — edits are saved in this browser only. */
-  function renderAdminLogin() {
-    adminLoggedIn = false;
-    $('#adminContent').innerHTML = `<div class="admin-login"><img class="admin-mark" src="assets/brand-logo.webp" alt="SweetChoco"><span class="eyebrow">AREA KHUSUS PEMILIK</span><h2 id="adminTitle">Admin <span>SweetChoco.</span></h2><p>Masuk untuk mengelola produk, paket hemat, harga, dan stok.</p><form id="adminLoginForm"><label class="form-field"><span>Username</span><input id="adminUsername" autocomplete="username" placeholder="Username" required></label><label class="form-field"><span>Password</span><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Password" required></label><p class="form-error" id="adminLoginError"></p><button class="button button-primary" type="submit">Masuk Dashboard <span>→</span></button></form><p class="admin-demo-note">Akun demo: <strong>admin</strong> &nbsp;|&nbsp; Password: <strong>sweet123</strong></p></div>`;
-    $('#adminLoginForm').addEventListener('submit', event => {
-      event.preventDefault();
-      if ($('#adminUsername').value.trim() === DEMO_ADMIN.username && $('#adminPassword').value === DEMO_ADMIN.password) {
-        adminLoggedIn = true; renderAdminDashboard();
-      } else $('#adminLoginError').textContent = 'Username atau password belum sesuai.';
-    });
-  }
+ function renderAdminLogin() {
+  adminLoggedIn = false;
+
+  $('#adminContent').innerHTML = `
+    <div class="admin-login">
+      <img class="admin-mark" src="assets/brand-logo.webp" alt="SweetChoco">
+      <span class="eyebrow">AREA KHUSUS PEMILIK</span>
+      <h2 id="adminTitle">Admin <span>SweetChoco.</span></h2>
+      <p>Masuk untuk mengelola produk, paket hemat, harga, dan stok.</p>
+
+      <form id="adminLoginForm">
+        <label class="form-field">
+          <span>Email</span>
+          <input id="adminEmail" type="email" autocomplete="username"
+            placeholder="Email admin" required>
+        </label>
+
+        <label class="form-field">
+          <span>Password</span>
+          <input id="adminPassword" type="password"
+            autocomplete="current-password" placeholder="Password" required>
+        </label>
+
+        <p class="form-error" id="adminLoginError"></p>
+        <button class="button button-primary" type="submit">
+          Masuk Dashboard <span>→</span>
+        </button>
+      </form>
+    </div>`;
+
+  $('#adminLoginForm').addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const button = event.currentTarget.querySelector('button');
+    const errorElement = $('#adminLoginError');
+
+    button.disabled = true;
+    errorElement.textContent = 'Memverifikasi login...';
+
+    try {
+      const response = await fetch(
+        'https://sweetchoco-backend-2.vercel.app/api/admin/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            email: $('#adminEmail').value.trim(),
+            password: $('#adminPassword').value
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Login gagal');
+      }
+
+      adminAccessToken = result.access_token;
+      adminLoggedIn = true;
+      renderAdminDashboard();
+
+    } catch (error) {
+      errorElement.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
 
   function renderAdminDashboard() {
     if (!adminLoggedIn) { renderAdminLogin(); return; }
