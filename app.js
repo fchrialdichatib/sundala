@@ -1255,17 +1255,54 @@ return;
     showToast(error.message || 'Gagal menghapus produk.');
   }
 }
-  async function handleAdminImageFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) { pendingAdminImage = ''; return; }
-    if (!file.type.startsWith('image/')) { $('#adminProductError').textContent = 'Pilih berkas gambar yang valid.'; return; }
-    if (file.size > 8 * 1024 * 1024) { $('#adminProductError').textContent = 'Ukuran gambar maksimal 8 MB.'; event.target.value = ''; return; }
-    try {
-      pendingAdminImage = await compressImage(file);
-      $('#adminProductImage').value = '';
-      $('#adminProductError').textContent = 'Foto siap digunakan. Gambar akan disimpan di browser ini.';
-    } catch { $('#adminProductError').textContent = 'Foto tidak dapat diproses. Coba gambar lain.'; }
+ async function handleAdminImageFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    $('#adminProductError').textContent = 'Format gambar harus JPG, PNG, atau WebP.';
+    event.target.value = '';
+    return;
   }
+
+  if (file.size > 5 * 1024 * 1024) {
+    $('#adminProductError').textContent = 'Ukuran gambar maksimal 5 MB.';
+    event.target.value = '';
+    return;
+  }
+
+  try {
+    $('#adminProductError').textContent = 'Sedang mengunggah gambar...';
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/products/upload-image',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: formData
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Gagal mengunggah gambar.');
+    }
+
+    pendingAdminImage = result.image_url;
+    $('#adminProductError').textContent = 'Gambar berhasil diunggah ke penyimpanan online.';
+    event.target.value = '';
+
+  } catch (error) {
+    $('#adminProductError').textContent = error.message || 'Gagal mengunggah gambar.';
+    event.target.value = '';
+  }
+}
   function compressImage(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
