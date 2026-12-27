@@ -216,10 +216,33 @@ let selectedCartKeys = new Set(
     let added = 0;
     for (const file of files.slice(0, remaining)) {
       if (!file.type.startsWith('image/')) continue;
-      if (file.size > 8 * 1024 * 1024) { showToast(`${file.name}: ukuran maksimal 8 MB.`); continue; }
+      if (file.size > 5 * 1024 * 1024) { showToast(`${file.name}: ukuran maksimal 5 MB.`); continue; }
       try {
-        const src = await compressImage(file);
-        const item = { id: `hero-${Date.now()}-${added}`, src, alt: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Foto SweetChoco' };
+       const formData = new FormData();
+formData.append('image', file);
+
+const uploadResponse = await fetch(
+  'https://sweetchoco-backend-2.vercel.app/api/admin/products/upload-image',
+  {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${adminAccessToken}`
+    },
+    body: formData
+  }
+);
+
+const uploadResult = await uploadResponse.json();
+
+if (!uploadResponse.ok || !uploadResult.image_url) {
+  throw new Error(uploadResult.error || 'Gagal mengunggah foto');
+}
+
+const item = {
+  id: `hero-${Date.now()}-${added}`,
+  src: uploadResult.image_url,
+  alt: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Foto SweetChoco'
+};
         heroSlides.push(item);
        if (!(await saveHeroSlides())) {
   heroSlides.pop();
