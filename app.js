@@ -1881,8 +1881,14 @@ async function saveShopHoursSettings(event) {
       if (!ensureShopOpen()) event.preventDefault();
     }));
     syncAddressField();
-    $('#adminOpen').addEventListener('click', () => { renderAdminLogin(); openModal('adminModal'); });
-  }
+   console.log('Tombol Admin ditemukan:', $('#adminOpen'));
+
+$('#adminOpen').addEventListener('click', () => {
+  console.log('Tombol Admin diklik');
+  renderAdminLogin();
+  openModal('adminModal');
+});
+}
 
   function setupInteractions() {
     $$('.category-tab').forEach(button => button.addEventListener('click', () => { activeCategory = button.dataset.category; renderProducts(); }));
