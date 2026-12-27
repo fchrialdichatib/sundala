@@ -1691,7 +1691,17 @@ async function saveShopHoursSettings(event) {
 
   function init() {
     $('#year').textContent = new Date().getFullYear();
-    renderProducts(); renderCart(); setupNavigation(); setupInteractions(); setupReveal(); startShopClock(); startHeroSlider();
+   renderProducts();
+renderCart();
+setupNavigation();
+setupInteractions();
+setupReveal();
+
+loadShopHours().then(() => {
+  startShopClock();
+});
+
+startHeroSlider();
 syncProductsFromServer();
     // A small keyboard shortcut makes search convenient on desktop.
     document.addEventListener('keydown', event => {
