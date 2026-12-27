@@ -1116,10 +1116,42 @@ return;
       const product = getProduct(input.dataset.stockInput); if (!product) return;
       product.stock = Math.max(0, Math.floor(Number(input.value) || 0)); saveProducts(); renderAdminDashboard(); renderProducts(); renderCart(); showToast('Stok produk berhasil diperbarui.');
     }));
-    $$('[data-status-input]', rows).forEach(input => input.addEventListener('change', () => {
-      const product = getProduct(input.dataset.statusInput); if (!product) return;
-      product.available = input.checked; saveProducts(); renderAdminDashboard(); renderProducts(); showToast('Status ketersediaan diperbarui.');
-    }));
+   $$('[data-status-input]', rows).forEach(input => input.addEventListener('change', async () => {
+  const product = getProduct(input.dataset.statusInput);
+  if (!product) return;
+
+  input.disabled = true;
+
+  try {
+    const response = await fetch(
+      `https://sweetchoco-backend-2.vercel.app/api/admin/products/${encodeURIComponent(product.id)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify({
+          is_active: input.checked
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Gagal memperbarui status.');
+    }
+
+    await loadAdminProducts();
+    showToast('Status ketersediaan diperbarui.');
+  } catch (err) {
+    input.checked = !input.checked;
+    showToast(err.message || 'Gagal memperbarui status.');
+  } finally {
+    input.disabled = false;
+  }
+}));
     $$('[data-edit-product]', rows).forEach(button => button.addEventListener('click', () => editAdminProduct(button.dataset.editProduct)));
     $$('[data-delete-product]', rows).forEach(button => button.addEventListener('click', () => deleteAdminProduct(button.dataset.deleteProduct)));
   }
