@@ -142,7 +142,34 @@ let selectedCartKeys = new Set(
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
   }
 
-  function saveHeroSlides() { return saveStorage(STORAGE_KEYS.heroSlides, heroSlides); }
+  async function saveHeroSlides() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/hero-slides',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify({ heroSlides })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Gagal menyimpan foto slide');
+    }
+
+    saveStorage(STORAGE_KEYS.heroSlides, heroSlides);
+    return true;
+  } catch (error) {
+    console.error('SAVE HERO SLIDES ERROR:', error);
+    showToast('Gagal menyimpan foto slide ke server.');
+    return false;
+  }
+}
   function saveQrisSettings() { return saveStorage(STORAGE_KEYS.qris, qrisSettings); }
   function renderHeroCarousel() {
     const slidesEl = $('#heroSlides');
