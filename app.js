@@ -201,11 +201,15 @@ let selectedCartKeys = new Set(
     const list = $('#adminHeroSlideList');
     if (!list) return;
     list.innerHTML = heroSlides.map((slide, index) => `<div class="admin-hero-slide"><img src="${safeText(slide.src)}" alt=""><div><strong>Foto ${index + 1}</strong><small>${safeText(slide.alt || 'Foto SweetChoco')}</small></div><button type="button" class="table-action delete" data-delete-hero-slide="${safeText(slide.id)}" ${heroSlides.length <= 1 ? 'disabled title="Minimal satu foto harus tersedia"' : ''}>Hapus</button></div>`).join('') || '<p class="zone-empty">Belum ada foto. Tambahkan minimal satu foto untuk area utama.</p>';
-    $$('[data-delete-hero-slide]', list).forEach(button => button.addEventListener('click', () => {
+$$('[data-delete-hero-slide]', list).forEach(button => button.addEventListener('click', async () => {
       if (heroSlides.length <= 1) { showToast('Minimal satu foto harus tersedia di halaman utama.'); return; }
       heroSlides = heroSlides.filter(slide => slide.id !== button.dataset.deleteHeroSlide);
       heroSlideIndex = Math.min(heroSlideIndex, heroSlides.length - 1);
-      if (saveHeroSlides()) { startHeroSlider(); renderAdminHeroSlides(); showToast('Foto slide berhasil dihapus.'); }
+     if (await saveHeroSlides()) {
+  startHeroSlider();
+  renderAdminHeroSlides();
+  showToast('Foto slide berhasil dihapus.');
+}
     }));
   }
   async function handleAdminHeroFiles(event) {
