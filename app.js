@@ -491,6 +491,28 @@ const item = {
     console.error('LOAD SHOP HOURS ERROR:', error);
   }
 }
+  async function loadHeroSlides() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/hero-slides',
+      { cache: 'no-store' }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success || !Array.isArray(result.heroSlides)) {
+      throw new Error('Gagal memuat foto slide');
+    }
+
+    if (result.heroSlides.length > 0) {
+      heroSlides = result.heroSlides;
+      saveStorage(STORAGE_KEYS.heroSlides, heroSlides);
+    }
+
+  } catch (error) {
+    console.error('LOAD HERO SLIDES ERROR:', error);
+  }
+}
   function openClosedShopNotice() {
     updateShopClock();
     if (!$('#closedShopModal')?.classList.contains('open')) openModal('closedShopModal');
