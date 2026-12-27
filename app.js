@@ -358,7 +358,7 @@ async function saveAdminQrisSettings(event) {
     showToast(err.message || 'Pengaturan QRIS gagal disimpan.');
   }
 }
- async function removeAdminQrisImage() {
+  async function removeAdminQrisImage() {
   pendingQrisImage = '';
 
   qrisSettings = {
