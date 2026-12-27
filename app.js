@@ -911,9 +911,15 @@ async function submitCheckout(event) {
   const total = subtotal + (shippingFee ?? 0);
   const paymentMethod = $('input[name="paymentMethod"]:checked')?.value || 'cash';
 
-  // PEMBAYARAN QRIS MELALUI MIDTRANS
+  
+  // PEMBAYARAN QRIS BCA STATIS
   if (paymentMethod === 'qris') {
-    error.textContent = 'Sedang membuat pesanan dan pembayaran QRIS...';
+    if (!qrisSettings.image) {
+      error.textContent = 'Gambar QRIS BCA belum tersedia. Silakan hubungi admin.';
+      return;
+    }
+
+    error.textContent = 'Sedang membuat pesanan...';
 
     try {
       const response = await fetch(
@@ -939,39 +945,91 @@ async function submitCheckout(event) {
 
       const data = await response.json();
 
-if (!response.ok) {
-  throw new Error(data.message || data.error || 'Gagal membuat pesanan.');
-}
+      if (!response.ok) {
+        throw new Error(data.message || data.error || 'Gagal membuat pesanan.');
+      }
 
-if (data.payment_pending) {
-  const qrisMessage = [
-    'Halo SweetChoco! Pesanan saya berhasil dibuat.',
-    `Nomor Pesanan: ${data.order_id}`,
-    `Nama: ${name}`,
-    `Total Pesanan: ${rupiah(data.total)}`,
-    'Metode Pembayaran: QRIS (menunggu aktivasi)',
-    'Mohon informasikan prosedur pembayaran setelah QRIS aktif.',
-    'Terima kasih!'
-  ].join('\n');
+      if (!data.order_id || !data.total) {
+        throw new Error('Data pesanan tidak lengkap.');
+      }
 
-  const qrisUrl = `https://wa.me/${WHATSAPP_ADMIN}?text=${encodeURIComponent(qrisMessage)}`;
-  window.location.href = qrisUrl;
-  return;
-}
-if (!data.redirect_url) {
-  throw new Error('Link pembayaran Midtrans tidak ditemukan.');
-}
+      const qrisPanel = $('#qrisPaymentPanel');
+      const qrisImage = $('#checkoutQrisImage');
+      const qrisAmount = $('#qrisCheckoutAmount');
+      const qrisMerchant = $('#qrisMerchantCheckout');
+      const qrisMessage = $('#qrisCheckoutMessage');
 
-error.textContent = '';
-window.location.href = data.redirect_url;
-return;
+      if (!qrisPanel || !qrisImage || !qrisMessage) {
+        throw new Error('Panel pembayaran QRIS tidak ditemukan.');
+      }
 
-} catch (err) {
-  console.error('Checkout QRIS error:', err);
-  error.textContent = err.message || 'Terjadi kesalahan saat membuat pembayaran.';
-  return;
-}
-}
+      // Tampilkan QRIS BCA
+      qrisPanel.classList.remove('hidden');
+      qrisImage.src = qrisSettings.image;
+      qrisImage.classList.remove('hidden');
+
+      if (qrisAmount) {
+        qrisAmount.textContent = rupiah(data.total);
+      }
+
+      if (qrisMerchant) {
+        qrisMerchant.textContent = qrisSettings.merchantName || 'SweetChoco';
+      }
+
+      qrisMessage.textContent =
+        'Silakan pindai QRIS BCA di atas dan masukkan nominal pembayaran persis sebesar total pesanan. Setelah membayar, kirim bukti pembayaran melalui WhatsApp. Pembayaran menunggu verifikasi admin.';
+
+      // Siapkan pesan konfirmasi WhatsApp
+      const qrisMessageText = [
+        'Halo SweetChoco! Saya sudah melakukan pembayaran QRIS.',
+        `Nomor Pesanan: ${data.order_id}`,
+        `Nama: ${name}`,
+        `Total Pembayaran: ${rupiah(data.total)}`,
+        'Metode Pembayaran: QRIS BCA',
+        'Saya akan mengirimkan bukti pembayaran untuk diverifikasi.',
+        'Terima kasih!'
+      ].join('\n');
+
+      const qrisUrl =
+        `https://wa.me/${WHATSAPP_ADMIN}?text=${encodeURIComponent(qrisMessageText)}`;
+
+      // Buat tombol WhatsApp
+      let whatsappButton = $('#qrisWhatsappButton');
+
+      if (!whatsappButton) {
+        whatsappButton = document.createElement('a');
+        whatsappButton.id = 'qrisWhatsappButton';
+        whatsappButton.className = 'button button-primary';
+        whatsappButton.textContent = 'Kirim Konfirmasi WhatsApp ↗';
+        whatsappButton.target = '_blank';
+        whatsappButton.rel = 'noopener';
+        qrisPanel.appendChild(whatsappButton);
+      }
+
+      whatsappButton.href = qrisUrl;
+      whatsappButton.classList.remove('hidden');
+
+     
+      // Nonaktifkan tombol submit agar tidak membuat pesanan ganda
+      const submitButton = $('#checkoutForm button[type="submit"]');
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Pesanan Berhasil Dibuat';
+      }
+
+      error.textContent = '';
+      qrisPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      return;
+
+    } catch (err) {
+      console.error('Checkout QRIS error:', err);
+      error.textContent =
+        err.message || 'Terjadi kesalahan saat membuat pembayaran.';
+      return;
+    }
+  }
+
   // PEMBAYARAN TUNAI MELALUI WHATSAPP
   const orderLines = checkoutItems.map(
     item => `• ${item.name} × ${item.qty}\n${getItemMessageBreakdown(item)}`
