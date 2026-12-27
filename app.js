@@ -221,7 +221,10 @@ let selectedCartKeys = new Set(
         const src = await compressImage(file);
         const item = { id: `hero-${Date.now()}-${added}`, src, alt: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Foto SweetChoco' };
         heroSlides.push(item);
-        if (!saveHeroSlides()) { heroSlides.pop(); break; }
+       if (!(await saveHeroSlides())) {
+  heroSlides.pop();
+  break;
+}
         added += 1;
       } catch { showToast(`Foto ${file.name} tidak dapat diproses.`); }
     }
