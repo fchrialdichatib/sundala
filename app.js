@@ -1258,49 +1258,151 @@ return;
     showToast('Variasi topping dan level es berhasil disimpan.');
     if (selectedProduct && $('#productModal').classList.contains('open')) renderProductModal(selectedProduct);
   }
-  function saveAdminProduct(event) {
-    event.preventDefault();
-    const name = $('#adminProductName').value.trim();
-    const category = $('#adminProductCategory').value;
-    let price = Math.floor(Number($('#adminProductPrice').value));
-    const stock = Math.floor(Number($('#adminProductStock').value));
-    let description = $('#adminProductDescription').value.trim();
-    const badge = $('#adminProductBadge').value.trim();
-    const imagePath = $('#adminProductImage').value.trim();
-    const available = $('#adminProductAvailable').checked;
-    const soon = $('#adminProductSoon').checked;
-    const error = $('#adminProductError'); error.textContent = '';
-    if (name.length < 2 || !Number.isFinite(price) || price < 0 || !Number.isFinite(stock) || stock < 0) { error.textContent = 'Periksa nama, harga, dan stok produk.'; return; }
-    let bundleItems = [];
-    let discountType = 'percent';
-    let discountValue = 0;
-    if (category === 'bundling') {
-      bundleItems = getSelectedBundleItems();
-      if (!bundleItems.length) { error.textContent = 'Pilih minimal satu produk untuk isi paket bundling.'; return; }
-      const basePrice = bundleItems.reduce((sum, entry) => sum + Number(getProduct(entry.productId)?.price || 0) * entry.qty, 0);
-      discountType = $('#bundleDiscountType').value;
-      discountValue = Math.max(0, Number($('#bundleDiscountValue').value) || 0);
-      if (discountType === 'percent') discountValue = Math.min(100, discountValue);
-      else discountValue = Math.min(basePrice, discountValue);
-      const discount = discountType === 'percent' ? Math.round(basePrice * discountValue / 100) : discountValue;
-      price = Math.max(0, basePrice - discount);
-      const summary = bundleItems.map(entry => `${entry.qty} × ${getProduct(entry.productId)?.name || 'Produk'}`).join(' + ');
-      if (!description || description.startsWith('Paket hemat berisi ')) description = `Paket hemat berisi ${summary}.`;
-    }
-    const image = pendingAdminImage || imagePath || (adminEditingId ? getProduct(adminEditingId)?.image : (category === 'pisang' || category === 'bundling' ? 'assets/pisang-coklat.webp' : 'assets/lemon-tea.webp'));
-    if (adminEditingId) {
-      const product = getProduct(adminEditingId);
-      if (!product) return;
-      Object.assign(product, { name, category, price, stock, description, badge, image, available, soon,
-        ...(category === 'bundling' ? { bundleItems, discountType, discountValue } : { bundleItems: undefined, discountType: undefined, discountValue: undefined }) });
-    } else {
-      const baseId = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'produk';
-      let id = baseId; let suffix = 2;
-      while (getProduct(id)) id = `${baseId}-${suffix++}`;
-      products.push({ id, name, category, price, stock, description, badge, image, available, best: false, soon, ...(category === 'bundling' ? { bundleItems, discountType, discountValue } : {}) });
-    }
-    saveProducts(); resetAdminForm(); renderAdminDashboard(); renderProducts(); renderCart(); showToast('Data produk berhasil disimpan.');
+  async function saveAdminProduct(event) {
+  event.preventDefault();
+
+  const name = $('#adminProductName').value.trim();
+  const category = $('#adminProductCategory').value;
+  let price = Math.floor(Number($('#adminProductPrice').value));
+  const stock = Math.floor(Number($('#adminProductStock').value));
+  let description = $('#adminProductDescription').value.trim();
+  const badge = $('#adminProductBadge').value.trim();
+  const imagePath = $('#adminProductImage').value.trim();
+  const available = $('#adminProductAvailable').checked;
+  const soon = $('#adminProductSoon').checked;
+  const error = $('#adminProductError');
+
+  error.textContent = '';
+
+  if (
+    name.length < 2 ||
+    !Number.isSafeInteger(price) ||
+    price < 0 ||
+    !Number.isSafeInteger(stock) ||
+    stock < 0
+  ) {
+    error.textContent = 'Periksa nama, harga, dan stok produk.';
+    return;
   }
+
+  let bundleItems = [];
+  let discountType = null;
+  let discountValue = null;
+
+  if (category === 'bundling') {
+    bundleItems = getSelectedBundleItems();
+
+    if (!bundleItems.length) {
+      error.textContent = 'Pilih minimal satu produk untuk isi paket bundling.';
+      return;
+    }
+
+    const basePrice = bundleItems.reduce(
+      (sum, entry) =>
+        sum + Number(getProduct(entry.productId)?.price || 0) * entry.qty,
+      0
+    );
+
+    discountType = $('#bundleDiscountType').value;
+    discountValue = Math.max(
+      0,
+      Number($('#bundleDiscountValue').value) || 0
+    );
+
+    if (discountType === 'percent') {
+      discountValue = Math.min(100, discountValue);
+    } else {
+      discountValue = Math.min(basePrice, discountValue);
+    }
+
+    const discount = discountType === 'percent'
+      ? Math.round(basePrice * discountValue / 100)
+      : discountValue;
+
+    price = Math.max(0, basePrice - discount);
+
+    const summary = bundleItems.map(entry =>
+      `${entry.qty} × ${getProduct(entry.productId)?.name || 'Produk'}`
+    ).join(' + ');
+
+    if (!description || description.startsWith('Paket hemat berisi ')) {
+      description = `Paket hemat berisi ${summary}.`;
+    }
+  }
+
+  const image = pendingAdminImage ||
+    imagePath ||
+    (adminEditingId
+      ? getProduct(adminEditingId)?.image
+      : (category === 'pisang' || category === 'bundling'
+          ? 'assets/pisang-coklat.webp'
+          : 'assets/lemon-tea.webp'));
+
+  let id = adminEditingId;
+
+  if (!id) {
+    const baseId = name.toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'produk';
+
+    id = baseId;
+    let suffix = 2;
+
+    while (getProduct(id)) {
+      id = `${baseId}-${suffix++}`;
+    }
+  }
+
+  const button = event.submitter;
+  if (button) button.disabled = true;
+
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/admin/products',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminAccessToken}`
+        },
+        body: JSON.stringify({
+          id,
+          name,
+          price,
+          stock,
+          description,
+          image_url: image || '',
+          category,
+          badge,
+          is_active: available,
+          is_coming_soon: soon,
+          bundle_items: category === 'bundling' ? bundleItems : null,
+          discount_type: discountType,
+          discount_value: discountValue
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Gagal menyimpan produk.');
+    }
+
+    resetAdminForm();
+    await loadAdminProducts();
+
+    showToast('Produk berhasil disimpan ke database.');
+
+  } catch (err) {
+    console.error('SAVE ADMIN PRODUCT ERROR:', err);
+    error.textContent = err.message || 'Gagal menyimpan produk.';
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
 
   function setupNavigation() {
     $('#mobileMenuButton').addEventListener('click', () => {
