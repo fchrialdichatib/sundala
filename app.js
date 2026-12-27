@@ -244,6 +244,58 @@ let selectedCartKeys = new Set(
   function isCoffee(product) { return ['kopi-susu', 'coconut-latte'].includes(product?.id) || /kopi|coffee/i.test(product?.name || ''); }
   function productImage(product) { return product?.image || 'assets/pisang-coklat.webp'; }
   function saveProducts() { saveStorage(STORAGE_KEYS.products, products); }
+  async function syncProductsFromServer() {
+  try {
+    const response = await fetch(
+      'https://sweetchoco-backend-2.vercel.app/api/products',
+      { cache: 'no-store' }
+    );
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const result = await response.json();
+
+    if (!result.success || !Array.isArray(result.products)) {
+      throw new Error('Format data produk tidak valid');
+    }
+
+    products = result.products.map(row => {
+      const old = [...seedProducts, ...bundleSeedProducts]
+        .find(product => product.id === row.id) || {};
+
+      const category = old.category ||
+        (row.id.startsWith('pisang-') ? 'pisang' :
+        row.id.startsWith('paket-') ? 'bundling' : 'minuman');
+
+      return {
+        ...old,
+        id: row.id,
+        name: row.name,
+        category,
+        description: row.description || old.description || '',
+        price: Number(row.price),
+        image: row.image_url || old.image ||
+          (category === 'pisang' || category === 'bundling'
+            ? 'assets/pisang-coklat.webp'
+            : 'assets/lemon-tea.webp'),
+        stock: Number(row.stock) || 0,
+        available: row.is_active === true,
+        soon: false
+      };
+    });
+
+    saveProducts();
+    renderProducts();
+    renderCart();
+
+    console.log('Produk berhasil dimuat dari Supabase:', products);
+  } catch (error) {
+    console.error('PRODUCT API ERROR:', error);
+    showToast('Produk online belum dapat dimuat. Katalog tersimpan tetap digunakan.');
+  }
+}
   function saveCart() { saveStorage(STORAGE_KEYS.cart, cart); }
   function saveShopHours() { saveStorage(STORAGE_KEYS.shopHours, shopHours); }
   function saveDistrictFees() { saveStorage(STORAGE_KEYS.districtFees, districtFees); }
@@ -1241,6 +1293,7 @@ return;
   function init() {
     $('#year').textContent = new Date().getFullYear();
     renderProducts(); renderCart(); setupNavigation(); setupInteractions(); setupReveal(); startShopClock(); startHeroSlider();
+syncProductsFromServer();
     // A small keyboard shortcut makes search convenient on desktop.
     document.addEventListener('keydown', event => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#productSearch').focus(); document.getElementById('produk').scrollIntoView({ behavior: 'smooth' }); }
